@@ -1,0 +1,31 @@
+{
+  "name": "Dream Engine V6 Wallet Watch Trigger",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": { "interval": [{ "field": "minutes", "minutesInterval": 5 }] }
+      },
+      "id": "schedule",
+      "name": "Every 5 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-RAILWAY-APP.up.railway.app/api/watch/poll",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Cookie", "value": "dream_session=YOUR_SESSION_SECRET" }] }
+      },
+      "id": "poll",
+      "name": "Poll Wallet Watch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [500, 300]
+    }
+  ],
+  "connections": { "Every 5 minutes": { "main": [[{ "node": "Poll Wallet Watch", "type": "main", "index": 0 }]] } },
+  "active": false,
+  "settings": {}
+}

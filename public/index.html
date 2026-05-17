@@ -1,0 +1,70 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Solana Dream Engine V6</title>
+  <style>
+    body{margin:0;font-family:Inter,Arial,sans-serif;background:#080b12;color:#eef4ff} .wrap{max-width:1180px;margin:0 auto;padding:22px}
+    .hero{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}.brand{font-size:26px;font-weight:800}.sub{color:#8fa3c8;font-size:14px;margin-top:6px}
+    .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.card{background:linear-gradient(180deg,#121827,#0c111d);border:1px solid #23324d;border-radius:18px;padding:16px;box-shadow:0 10px 35px #0007}.big{grid-column:span 2}.full{grid-column:1/-1}
+    h3{margin:0 0 10px;font-size:15px;color:#b9ccff}.value{font-size:24px;font-weight:800}.muted{color:#8fa3c8}.pill{display:inline-flex;padding:6px 10px;border-radius:999px;background:#18223a;border:1px solid #2a3c64;font-size:12px;margin:3px 4px 3px 0}
+    button{background:#2d7dff;color:white;border:0;border-radius:12px;padding:10px 14px;font-weight:700;cursor:pointer;margin:4px}button.danger{background:#d83a52}button.soft{background:#1d2942}button.good{background:#1fa971}
+    input{background:#0b1020;border:1px solid #2a3c64;color:#fff;border-radius:12px;padding:11px;width:100%;box-sizing:border-box;margin:6px 0}pre{white-space:pre-wrap;background:#060913;border:1px solid #1b2944;border-radius:14px;padding:12px;max-height:360px;overflow:auto;font-size:12px;color:#dce8ff}.list{display:grid;gap:10px}.item{padding:12px;border:1px solid #1d2a45;border-radius:14px;background:#090e19}.ok{color:#5dffb0}.bad{color:#ff7187}.warn{color:#ffd166}
+    @media(max-width:900px){.grid{grid-template-columns:1fr}.big{grid-column:auto}.hero{display:block}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div><div class="brand">Solana Dream Engine V6</div><div class="sub">Smart Wallet Intelligence · copy-trade scoring · DexScreener/Birdeye/Jupiter/Groq · Telegram control</div></div>
+    <div id="loginBox"><input id="pw" placeholder="Password" type="password"/><button onclick="login()">Login</button></div>
+  </div>
+  <div id="app" style="display:none">
+    <div class="card full">
+      <button class="good" onclick="api('/api/watch/start','POST')">Start Watcher</button>
+      <button class="soft" onclick="api('/api/watch/poll','POST')">Poll Now</button>
+      <button class="soft" onclick="api('/api/watch/stop','POST')">Stop Watcher</button>
+      <button class="danger" onclick="api('/api/panic','POST')">PANIC</button>
+      <button class="good" onclick="api('/api/resume','POST')">Resume</button>
+      <button class="soft" onclick="load()">Refresh</button>
+      <button class="soft" onclick="logout()">Logout</button>
+    </div>
+    <div class="grid">
+      <div class="card"><h3>Mode</h3><div id="mode" class="value">-</div><div id="modeSub" class="muted"></div></div>
+      <div class="card"><h3>Hot Wallet Balance</h3><div id="balance" class="value">-</div><div class="muted">Reserve protected</div></div>
+      <div class="card"><h3>Watcher</h3><div id="watcher" class="value">-</div><div id="watchers" class="muted"></div></div>
+      <div class="card"><h3>Daily Guard</h3><div id="daily" class="value">-</div><div class="muted">copied / rejected / simulated</div></div>
+      <div class="card big"><h3>Latest Decisions</h3><div id="decisions" class="list"></div></div>
+      <div class="card big"><h3>Latest Wallet Events</h3><div id="events" class="list"></div></div>
+      <div class="card big"><h3>Trades</h3><div id="trades" class="list"></div></div>
+      <div class="card big"><h3>Telegram / Alerts</h3><div id="alerts" class="list"></div></div>
+      <div class="card full"><h3>Raw Status</h3><pre id="raw"></pre></div>
+    </div>
+  </div>
+</div>
+<script>
+async function login(){ const password=document.getElementById('pw').value; const r=await fetch('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password})}); if(r.ok){document.getElementById('loginBox').style.display='none';document.getElementById('app').style.display='block';load();} else alert('Bad password'); }
+async function logout(){ await fetch('/api/logout',{method:'POST'}); location.reload(); }
+async function api(url,method='GET',body){ const r=await fetch(url,{method,headers:{'content-type':'application/json'},body:body?JSON.stringify(body):undefined}); const j=await r.json().catch(()=>({})); await load(); return j; }
+function el(id,v){ document.getElementById(id).innerHTML=v; }
+function item(html){ return `<div class="item">${html}</div>` }
+function ago(x){ return x?new Date(x).toLocaleTimeString():'' }
+async function load(){
+ const r=await fetch('/api/status'); if(r.status===401){document.getElementById('loginBox').style.display='block';return;} const j=await r.json(); document.getElementById('loginBox').style.display='none';document.getElementById('app').style.display='block';
+ const c=j.cfg,s=j.state;
+ el('mode', `${c.dryRun?'DRY':'REAL'} ${c.copyTrading?'COPY':'WATCH'}`); el('modeSub', `Auto=${c.autoTrading} Panic=${s.panic} Wallet=${c.walletLoaded}`);
+ el('balance', j.balanceSol==null?'No wallet':Number(j.balanceSol).toFixed(5)+' SOL');
+ el('watcher', s.walletWatchRunning?'LIVE':'OFF'); el('watchers', (c.watchedWallets||[]).map(w=>`<span class="pill">${w.slice(0,5)}…${w.slice(-5)}</span>`).join(''));
+ el('daily', `${s.daily.copied}/${s.daily.rejected}/${s.daily.simulated}`);
+ el('decisions', (s.decisions||[]).slice(0,12).map(d=>item(`<b class="${d.decision.verdict==='COPY_CANDIDATE'?'ok':'warn'}">${d.decision.verdict}</b> score ${d.decision.score}<br><span class="muted">${ago(d.at)} · ${d.decision.metrics?.symbol||d.event.mint||''}</span><br>${(d.decision.reasons||[]).slice(0,3).join(' · ')}${d.decision.dexUrl?`<br><a href="${d.decision.dexUrl}" target="_blank">DexScreener</a>`:''}`)).join('')||'<span class="muted">No decisions yet</span>');
+ el('events', (s.events||[]).slice(0,14).map(e=>item(`<b>${e.type}</b> <span class="muted">${ago(e.at)}</span><br>Wallet ${e.owner.slice(0,5)}…${e.owner.slice(-5)} · SOL ${Number(e.solDelta||0).toFixed(4)}<br>Mint ${e.mint||'-'}<br><a href="${e.solscan}" target="_blank">Solscan tx</a>`)).join('')||'<span class="muted">No events yet</span>');
+ el('trades', (s.trades||[]).slice(0,12).map(t=>item(`<b>${t.type}</b> <span class="muted">${ago(t.at)}</span><br>${t.mint||''}<br>${t.solAmount||''} SOL ${t.sig?`<br>${t.sig}`:''}`)).join('')||'<span class="muted">No trades yet</span>');
+ el('alerts', (s.alerts||[]).slice(0,20).map(a=>item(`<span class="muted">${ago(a.at)}</span><br>${String(a.text).replaceAll('\n','<br>')}`)).join('')||'<span class="muted">No alerts yet</span>');
+ document.getElementById('raw').textContent=JSON.stringify(j,null,2);
+}
+setInterval(load,8000);
+load();
+</script>
+</body>
+</html>
